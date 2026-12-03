@@ -101,3 +101,8 @@ button { font-family: inherit; cursor: pointer; }
 .sway { animation: sway 1.6s ease-in-out infinite alternate; }
 @keyframes sway { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-8px) rotate(2deg); } }
 .iconbtn { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(6,14,32,.66); color: #fff; font-weight: 700; font-size: 13px; }
+
+/* Overlays cover the whole stage, so let clicks pass through to the buttons in the top bar. */
+.overlay { pointer-events: none; }
+.overlay > * { pointer-events: auto; }
+.hud { z-index: 5; }

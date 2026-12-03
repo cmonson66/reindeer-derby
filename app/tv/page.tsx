@@ -20,6 +20,7 @@ export default function TV() {
   const [, setTick] = useState(0);
   const g = useRef<Sim>(newSim());
   const voiceRef = useRef(false);
+  const toggleRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     setCode(roomCode());
@@ -43,6 +44,7 @@ export default function TV() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); primary(); }
+      if (e.key === 'a' || e.key === 'A') toggleRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -127,8 +129,14 @@ export default function TV() {
   const toggleVoice = () => {
     voiceRef.current = !voiceRef.current;
     setVoice(voiceRef.current);
-    if (!voiceRef.current) { try { window.speechSynthesis.cancel(); } catch {} }
+    // Speaking inside the click is what lets the browser allow speech later.
+    try {
+      window.speechSynthesis.cancel();
+      if (voiceRef.current) window.speechSynthesis.speak(new SpeechSynthesisUtterance('Announcer on.'));
+    } catch {}
   };
+
+  toggleRef.current = toggleVoice;
 
   return (
     <main className="tv-wrap">
