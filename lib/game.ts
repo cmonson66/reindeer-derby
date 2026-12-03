@@ -1,36 +1,35 @@
 export const COLORS = ['#C8323A', '#2F6FE0', '#2F8F5B', '#8250DF', '#B7791F', '#D6409F', '#0E9AA7', '#E8590C'];
 export const DEER = ['Dasher', 'Dancer', 'Prancer', 'Vixen', 'Comet', 'Cupid', 'Donner', 'Blitzen'];
 
-export const FINISH = 100;
-export const RACE_MS = 45000;
-export const COUNTDOWN_MS = 10000;
-export const STRIDE = 0.9;
-export const KID_BONUS = 1.5;
-export const HEAT_SIZE = 5;
-export const DIGS_NEEDED = 4;
+export const INTRO_MS = 9000;
 
 export type Player = { id: string; name: string; color: string; deer: string; kid: boolean; online: boolean };
-export type Status = 'run' | 'drift' | 'ice' | 'spin' | 'frozen' | 'done';
-export type Power = '' | 'carrot' | 'grinch';
-export type Phase = 'lobby' | 'countdown' | 'race' | 'results' | 'champion';
+export type Phase = 'lobby' | 'map' | 'intro' | 'play' | 'results' | 'finale';
 
-export type RacerView = { id: string; pos: number; status: Status; power: Power; place: number; digs: number };
+// Every phone message has a type "t" and optional value "v" and count "n".
+export type Input = { id: string; t: string; v?: any; n?: number };
 
 export type Snapshot = {
   phase: Phase;
-  label: string;
-  isFinal: boolean;
+  stop: number;
+  stops: number;
+  gameId: string;
+  title: string;
+  place: string;
+  how: string;
   timeLeft: number;
-  racers: RacerView[];
-  order: string[];
   players: Player[];
-  canes: Record<string, number>;
-  bets: Record<string, number>;
+  totals: Record<string, number>;
   feed: string;
+  view: any;
+  order: string[];
+  points: Record<string, number>;
+  note: string;
+  won: boolean | null;
   champion: string;
 };
 
-export type Input = { id: string; strides?: number; digs?: number; use?: Power; bet?: string };
+export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 export function shuffle<T>(list: T[]): T[] {
   const a = [...list];
@@ -41,14 +40,6 @@ export function shuffle<T>(list: T[]): T[] {
   return a;
 }
 
-export function makeHeats(ids: string[]): string[][] {
-  if (ids.length <= HEAT_SIZE) return [ids];
-  const k = Math.ceil(ids.length / HEAT_SIZE);
-  const heats: string[][] = Array.from({ length: k }, () => []);
-  ids.forEach((id, i) => heats[i % k].push(id));
-  return heats;
-}
-
 export function roomCode(): string {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let out = '';
@@ -57,9 +48,21 @@ export function roomCode(): string {
 }
 
 export function ordinal(n: number): string {
-  return ['1st', '2nd', '3rd', '4th', '5th'][n - 1] || n + 'th';
+  return ['1st', '2nd', '3rd'][n - 1] || n + 'th';
 }
 
 export function randomId(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+// Candy canes for a finishing order: 10, 7, 5, 4, then 3 for everyone else.
+export function rankPoints(order: string[]): Record<string, number> {
+  const table = [10, 7, 5, 4];
+  const out: Record<string, number> = {};
+  order.forEach((id, i) => (out[id] = table[i] ?? 3));
+  return out;
+}
+
+export function byScore(scores: Record<string, number>): string[] {
+  return Object.keys(scores).sort((a, b) => scores[b] - scores[a]);
 }

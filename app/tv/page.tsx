@@ -2,31 +2,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '@/lib/supabase';
-import { FINISH, Input, ordinal, roomCode } from '@/lib/game';
-import { backToLobby, heatLabel, isFinal, newSim, nextHeat, onInput, Sim, SimRacer, snapshot, startTournament, step } from '@/lib/host';
-import Deer from '@/components/Deer';
+import { Input, ordinal, roomCode } from '@/lib/game';
+import { GAMES } from '@/lib/games';
+import { advance, backToLobby, currentGame, newSim, onInput, Sim, snapshot, startAdventure, startIntro, step } from '@/lib/host';
 import Scene from '@/components/Scene';
+import TvGame from '@/components/TvGames';
+import { Sleigh } from '@/components/Sprites';
 
-const TRACK = 880;
-
-function badgeFor(r: SimRacer, now: number): string {
-  if (r.status === 'frozen') return 'Frozen';
-  if (r.status === 'drift') return 'Digging out';
-  if (r.status === 'spin') return 'Spinning';
-  if (r.status === 'ice') return 'On ice';
-  if (r.status === 'done') return 'Finished';
-  if (now < r.badgeUntil) return r.badge;
-  if (r.power === 'carrot') return 'Has a carrot';
-  if (r.power === 'grinch') return 'Has the Grinch card';
-  return '';
-}
+// Where each stop sits on the map, left to right across the snow.
+const stopXY = (i: number, n: number) => ({ x: 110 + (i * 1060) / Math.max(1, n - 1), y: i % 2 === 0 ? 400 : 510 });
 
 export default function TV() {
   const [code, setCode] = useState('');
   const [origin, setOrigin] = useState('');
   const [scale, setScale] = useState(1);
+  const [voice, setVoice] = useState(false);
   const [, setTick] = useState(0);
   const g = useRef<Sim>(newSim());
+  const voiceRef = useRef(false);
 
   useEffect(() => {
     setCode(roomCode());
@@ -35,6 +28,24 @@ export default function TV() {
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
+  }, []);
+
+  // The main action for the current screen, also bound to Enter and Space.
+  const primary = () => {
+    const s = g.current;
+    const now = Date.now();
+    if (s.phase === 'lobby') startAdventure(s, now);
+    else if (s.phase === 'map') startIntro(s, now);
+    else if (s.phase === 'results') advance(s, now);
+    else if (s.phase === 'finale') backToLobby(s);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); primary(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   useEffect(() => {
@@ -61,15 +72,23 @@ export default function TV() {
     let raf = 0;
     let last = Date.now();
     let lastSend = 0;
+    let spoken = '';
     const loop = () => {
       const now = Date.now();
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       step(s, now, dt);
-      const every = s.phase === 'race' ? 200 : s.phase === 'countdown' ? 500 : 1000;
+      const every = s.phase === 'play' ? 200 : s.phase === 'intro' ? 500 : 1000;
       if (ready && now - lastSend >= every) {
         lastSend = now;
         ch.send({ type: 'broadcast', event: 'state', payload: snapshot(s, now) });
+      }
+      if (voiceRef.current && s.feed !== spoken) {
+        spoken = s.feed;
+        try {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance(s.feed));
+        } catch {}
       }
       setTick((t) => (t + 1) % 1000000);
       raf = requestAnimationFrame(loop);
@@ -80,15 +99,6 @@ export default function TV() {
       client.removeChannel(ch);
     };
   }, [code]);
-
-  const s = g.current;
-  const now = Date.now();
-  const snap = snapshot(s, now);
-  const joinUrl = origin && code ? `${origin}/play/${code}` : '';
-  const online = snap.players.filter((p) => p.online);
-  const player = (id: string) => s.players.get(id);
-  const showTrack = s.phase !== 'lobby';
-  const caneBoard = Object.entries(s.canes).sort((a, b) => b[1] - a[1]).slice(0, 3);
 
   if (!supabase) {
     return (
@@ -103,39 +113,55 @@ export default function TV() {
     );
   }
 
+  const s = g.current;
+  const now = Date.now();
+  const def = currentGame(s);
+  const joinUrl = origin && code ? `${origin}/play/${code}` : '';
+  const players = [...s.players.values()];
+  const online = players.filter((p) => p.online);
+  const player = (id: string) => s.players.get(id);
+  const totals = Object.entries(s.totals).sort((a, b) => b[1] - a[1]);
+  const introLeft = Math.max(0, Math.ceil((9000 - (now - s.phaseAt)) / 1000));
+  const timeLeft = s.phase === 'play' && s.state?.endAt ? Math.max(0, Math.ceil((s.state.endAt - now) / 1000)) : 0;
+  const isLast = s.stop === GAMES.length - 1;
+  const toggleVoice = () => {
+    voiceRef.current = !voiceRef.current;
+    setVoice(voiceRef.current);
+    if (!voiceRef.current) { try { window.speechSynthesis.cancel(); } catch {} }
+  };
+
   return (
     <main className="tv-wrap">
       <div className="stage" style={{ transform: `scale(${scale})` }}>
-        <Scene />
+        <Scene finish={s.phase === 'play' && def.id === 'derby'} />
 
-        {showTrack && (
-          <div className="lanes">
-            {s.racers.map((r) => {
-              const p = player(r.id);
-              const view = snap.racers.find((v) => v.id === r.id);
-              const badge = badgeFor(r, now);
-              const cls = r.status === 'run' ? 'bob' : r.status === 'spin' ? 'spin' : r.status === 'frozen' ? 'frozen' : '';
+        {s.phase === 'play' && <TvGame id={def.id} s={s.state} players={s.players} now={now} />}
+
+        {(s.phase === 'map' || s.phase === 'intro') && (
+          <>
+            <svg width="1280" height="720" style={{ position: 'absolute', left: 0, top: 0 }} aria-hidden="true">
+              <polyline
+                points={GAMES.map((_, i) => { const p = stopXY(i, GAMES.length); return `${p.x},${p.y}`; }).join(' ')}
+                fill="none" stroke="#5B7FB5" strokeWidth="5" strokeDasharray="4 14" strokeLinecap="round"
+              />
+            </svg>
+            {GAMES.map((gm, i) => {
+              const p = stopXY(i, GAMES.length);
+              const state = i < s.stop ? 'done' : i === s.stop ? 'now' : 'todo';
               return (
-                <div className="lane" key={r.id}>
-                  {!r.driftDone && <div className="drift" style={{ left: 300 + (r.drift / FINISH) * TRACK }} />}
-                  <div className="ice" style={{ left: 200 + (r.ice / FINISH) * TRACK }} />
-                  <div className="plate">
-                    <div className="num cond" style={{ background: p?.color }}>{view?.place}</div>
-                    <div>
-                      <div className="cond" style={{ fontSize: 21, lineHeight: 1, textTransform: 'uppercase' }}>{p?.name}</div>
-                      <div className="muted" style={{ fontSize: 12, fontWeight: 500 }}>
-                        {p?.deer}{snap.bets[r.id] ? ` · ${snap.bets[r.id]} bet${snap.bets[r.id] > 1 ? 's' : ''}` : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="runner" style={{ left: 180 + (r.pos / FINISH) * TRACK }}>
-                    {badge && <div className="badge">{badge}</div>}
-                    <Deer color={p?.color || '#C8323A'} className={cls} />
+                <div key={gm.id}>
+                  <div className="stopdot" style={{ left: p.x, top: p.y, background: state === 'done' ? '#2F8F5B' : state === 'now' ? '#F5C451' : '#0E1B33', color: state === 'now' ? '#0E1B33' : '#fff' }}>{i + 1}</div>
+                  <div className="stoplabel" style={{ left: p.x, top: p.y + 24, color: '#0E1B33' }}>
+                    <div className="cond" style={{ fontSize: 20, lineHeight: 1.1 }}>{gm.place.toUpperCase()}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>{gm.title}</div>
                   </div>
                 </div>
               );
             })}
-          </div>
+            <div className="sway" style={{ position: 'absolute', left: stopXY(s.stop, GAMES.length).x - 60, top: stopXY(s.stop, GAMES.length).y - 92 }}>
+              <Sleigh size={120} />
+            </div>
+          </>
         )}
 
         <div className="snow" />
@@ -145,24 +171,23 @@ export default function TV() {
           <div className="glass" style={{ padding: '10px 18px', display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ background: '#C8323A', borderRadius: 6, padding: '4px 10px', fontSize: 13, fontWeight: 700, letterSpacing: 1.5 }}>LIVE</div>
             <div>
-              <div className="cond" style={{ fontSize: 34, lineHeight: 1, letterSpacing: 1 }}>REINDEER DERBY</div>
+              <div className="cond" style={{ fontSize: 34, lineHeight: 1, letterSpacing: 1 }}>SAVE CHRISTMAS</div>
               <div className="muted" style={{ fontSize: 14, fontWeight: 500 }}>
-                {heatLabel(s)}{showTrack && !isFinal(s) ? ' · Top 2 advance' : ''}
+                {s.phase === 'lobby' ? 'A family adventure in seven challenges' : `Stop ${s.stop + 1} of ${GAMES.length} · ${def.title}`}
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 12 }}>
-            {s.phase === 'race' && (
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <button className="iconbtn" onClick={toggleVoice} aria-pressed={voice}>Announcer: {voice ? 'On' : 'Off'}</button>
+            {s.phase === 'play' && timeLeft > 0 && (
               <div className="glass" style={{ padding: '8px 18px', textAlign: 'center' }}>
                 <div className="muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5 }}>TIME LEFT</div>
-                <div className="cond gold" style={{ fontSize: 40, lineHeight: 1 }}>0:{String(snap.timeLeft).padStart(2, '0')}</div>
+                <div className="cond gold" style={{ fontSize: 40, lineHeight: 1 }}>0:{String(Math.min(59, timeLeft)).padStart(2, '0')}</div>
               </div>
             )}
             {s.phase !== 'lobby' && joinUrl && (
               <div className="glass" style={{ padding: '8px 14px 8px 8px', display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ background: '#fff', padding: 4, borderRadius: 6, lineHeight: 0 }}>
-                  <QRCodeSVG value={joinUrl} size={48} />
-                </div>
+                <div style={{ background: '#fff', padding: 4, borderRadius: 6, lineHeight: 0 }}><QRCodeSVG value={joinUrl} size={48} /></div>
                 <div>
                   <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>Scan to join</div>
                   <div className="gold" style={{ fontSize: 15, fontWeight: 700 }}>Room {code}</div>
@@ -178,55 +203,82 @@ export default function TV() {
               <div style={{ background: '#fff', padding: 12, borderRadius: 12, lineHeight: 0 }}>
                 {joinUrl && <QRCodeSVG value={joinUrl} size={230} />}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, width: 460 }}>
-                <div className="cond" style={{ fontSize: 44, lineHeight: 1 }}>SCAN TO JOIN THE RACE</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, width: 470 }}>
+                <div className="cond" style={{ fontSize: 44, lineHeight: 1 }}>SCAN TO JOIN THE ADVENTURE</div>
                 <div className="muted" style={{ fontSize: 17 }}>
                   Or open <b style={{ color: '#fff' }}>{origin.replace(/^https?:\/\//, '')}</b> and enter room <b className="gold">{code}</b>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minHeight: 40 }}>
-                  {online.length === 0 && <span className="muted">Waiting for racers…</span>}
+                  {online.length === 0 && <span className="muted">Waiting for players…</span>}
                   {online.map((p) => (
                     <span className="chip" key={p.id}><span className="dot" style={{ background: p.color }} />{p.name}</span>
                   ))}
                 </div>
-                <button className="btn" disabled={online.length === 0} onClick={() => startTournament(s, Date.now())}>
-                  Start the derby ({online.length} {online.length === 1 ? 'racer' : 'racers'})
+                <button className="btn" disabled={online.length === 0} onClick={primary}>
+                  Start the adventure ({online.length} {online.length === 1 ? 'player' : 'players'})
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {s.phase === 'countdown' && (
-          <div className="overlay" style={{ alignItems: 'flex-start', paddingTop: 120 }}>
-            <div className="glass panel" style={{ padding: '14px 40px', gap: 0 }}>
-              <div className="muted" style={{ fontWeight: 700, letterSpacing: 2, fontSize: 14 }}>PLACE YOUR BETS · RACE STARTS IN</div>
-              <div className="cond gold" style={{ fontSize: 84, lineHeight: 1 }}>{snap.timeLeft}</div>
+        {s.phase === 'map' && (
+          <div className="overlay" style={{ alignItems: 'flex-start', paddingTop: 112 }}>
+            <div className="glass panel" style={{ flexDirection: 'row', gap: 24, padding: '14px 24px' }}>
+              <div>
+                <div className="muted" style={{ fontWeight: 700, letterSpacing: 2, fontSize: 13 }}>NEXT STOP · {def.place.toUpperCase()}</div>
+                <div className="cond gold" style={{ fontSize: 40, lineHeight: 1 }}>{def.title.toUpperCase()}</div>
+              </div>
+              <button className="btn" onClick={primary}>Start challenge</button>
             </div>
           </div>
         )}
 
-        {(s.phase === 'results' || s.phase === 'champion') && (
+        {s.phase === 'intro' && (
+          <div className="overlay" style={{ alignItems: 'flex-start', paddingTop: 108 }}>
+            <div className="glass panel" style={{ maxWidth: 820, padding: '16px 32px', gap: 8 }}>
+              <div className="cond gold" style={{ fontSize: 44, lineHeight: 1 }}>{def.title.toUpperCase()}</div>
+              <div style={{ fontSize: 20, textAlign: 'center', fontWeight: 500 }}>{def.how}</div>
+              <div className="cond" style={{ fontSize: 60, lineHeight: 1 }}>{introLeft}</div>
+            </div>
+          </div>
+        )}
+
+        {s.phase === 'results' && (
           <div className="overlay">
-            <div className="glass panel" style={{ minWidth: 460 }}>
-              <div className="cond gold" style={{ fontSize: 44, lineHeight: 1 }}>
-                {s.phase === 'champion' ? `${player(s.champion)?.name || ''} WINS THE DERBY` : 'HEAT RESULTS'}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-                {s.order.map((id, i) => (
-                  <div className="row" key={id} style={{ fontSize: 20, fontWeight: 600 }}>
+            <div className="glass panel" style={{ minWidth: 520 }}>
+              <div className="cond gold" style={{ fontSize: 40, lineHeight: 1, textAlign: 'center' }}>{s.note.toUpperCase()}</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+                {s.order.slice(0, 8).map((id, i) => (
+                  <div className="row" key={id} style={{ fontSize: 19, fontWeight: 600 }}>
                     <span className="chip"><span className="dot" style={{ background: player(id)?.color }} />{ordinal(i + 1)} · {player(id)?.name}</span>
-                    <span className="muted" style={{ fontSize: 15 }}>
-                      {s.phase === 'results' && i < 2 ? 'Advances' : ''}{i === 0 ? ' +5 canes' : i === 1 ? ' +2 canes' : ''}
-                    </span>
+                    <span><b className="gold">+{s.points[id] || 0}</b> <span className="muted" style={{ fontSize: 15 }}>· {s.totals[id] || 0} total</span></span>
                   </div>
                 ))}
               </div>
-              {s.phase === 'results' ? (
-                <button className="btn" onClick={() => nextHeat(s, Date.now())}>Next race</button>
-              ) : (
-                <button className="btn" onClick={() => backToLobby(s)}>New tournament</button>
-              )}
+              <button className="btn" onClick={primary}>{isLast ? 'See the final standings' : 'Back to the map'}</button>
+            </div>
+          </div>
+        )}
+
+        {s.phase === 'finale' && (
+          <div className="overlay">
+            <div className="glass panel" style={{ minWidth: 560 }}>
+              <div className="muted" style={{ fontWeight: 700, letterSpacing: 2 }}>
+                {s.won ? 'CHRISTMAS IS SAVED' : 'THE COAL KING GOT AWAY WITH IT'}
+              </div>
+              <div className="cond gold" style={{ fontSize: 52, lineHeight: 1, textAlign: 'center' }}>
+                {(player(s.champion)?.name || '').toUpperCase()} IS THE CANDY CANE CHAMPION
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+                {totals.slice(0, 10).map(([id, n], i) => (
+                  <div className="row" key={id} style={{ fontSize: 19, fontWeight: 600 }}>
+                    <span className="chip"><span className="dot" style={{ background: player(id)?.color }} />{ordinal(i + 1)} · {player(id)?.name}</span>
+                    <b className="gold">{n} candy canes</b>
+                  </div>
+                ))}
+              </div>
+              <button className="btn" onClick={primary}>Play again</button>
             </div>
           </div>
         )}
@@ -234,10 +286,8 @@ export default function TV() {
         <div className="glass ticker">
           <div className="cond gold" style={{ fontSize: 18, letterSpacing: 1.5 }}>TRACKSIDE</div>
           <div style={{ fontWeight: 600 }}>{s.feed}</div>
-          {caneBoard.length > 0 && (
-            <div className="muted">
-              Candy canes: {caneBoard.map(([id, n]) => `${player(id)?.name || '?'} ${n}`).join(' · ')}
-            </div>
+          {totals.length > 0 && s.phase !== 'finale' && (
+            <div className="muted">Candy canes: {totals.slice(0, 3).map(([id, n]) => `${player(id)?.name || '?'} ${n}`).join(' · ')}</div>
           )}
         </div>
       </div>

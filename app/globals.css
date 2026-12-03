@@ -77,3 +77,27 @@ button { font-family: inherit; cursor: pointer; }
 .power.carrot { background: linear-gradient(180deg, #3BA56C, #1F6E46); }
 .power.grinch { background: linear-gradient(180deg, #7A9B1E, #3F5A0C); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Save Christmas additions */
+.chip.dark { background: rgba(6,14,32,.82); border: 1px solid rgba(255,255,255,.18); }
+.tag { display: inline-block; margin-top: 2px; padding: 2px 8px; border-radius: 999px; background: rgba(6,14,32,.85); font-size: 13px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); position: relative; left: 50%; }
+.power.coal { background: linear-gradient(180deg, #4A4A58, #1B1B22); }
+.slide { position: relative; }
+.rail { position: relative; width: 100%; height: 56px; border-radius: 999px; background: rgba(14,27,51,.18); margin-top: 8px; }
+.knob { position: absolute; top: 50%; width: 56px; height: 56px; border-radius: 50%; border: 3px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 4px 10px rgba(0,0,0,.4); pointer-events: none; }
+.wrapbtn { border: 2px solid rgba(255,255,255,.6); border-radius: 22px; color: #fff; font-size: 30px; letter-spacing: 1px; box-shadow: inset 0 -10px 20px rgba(0,0,0,.25), 0 8px 18px rgba(0,0,0,.4); touch-action: none; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.wrapbtn:active { transform: translateY(3px); }
+.highway { position: relative; overflow: hidden; border-radius: 16px; background: linear-gradient(180deg, rgba(6,14,32,.4), rgba(6,14,32,.85)); border: 1px solid rgba(255,255,255,.16); }
+.highway::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.18); }
+.hitline { position: absolute; left: 0; right: 0; height: 4px; background: #F5C451; box-shadow: 0 0 14px 3px rgba(245,196,81,.7); }
+.note { position: absolute; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFF3C4, #E8C25A 55%, #8A5A12); border: 2px solid #fff; }
+.meter { position: relative; height: 34px; border-radius: 999px; background: rgba(6,14,32,.8); border: 1px solid rgba(255,255,255,.3); overflow: hidden; }
+.zone { position: absolute; top: 0; bottom: 0; }
+.zone.good { left: 30%; width: 40%; background: #2F8F5B; }
+.zone.crit { left: 43%; width: 14%; background: #7BE0A4; }
+.marker { position: absolute; top: -2px; bottom: -2px; width: 8px; margin-left: -4px; border-radius: 4px; background: #fff; box-shadow: 0 0 8px #fff; }
+.stopdot { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid #fff; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; box-shadow: 0 4px 10px rgba(10,25,60,.45); }
+.stoplabel { position: absolute; width: 170px; margin-left: -85px; text-align: center; }
+.sway { animation: sway 1.6s ease-in-out infinite alternate; }
+@keyframes sway { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-8px) rotate(2deg); } }
+.iconbtn { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(6,14,32,.66); color: #fff; font-weight: 700; font-size: 13px; }

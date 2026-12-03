@@ -1,4 +1,4 @@
-export default function Scene() {
+export default function Scene({ finish = false }: { finish?: boolean }) {
   return (
     <>
       <div className="stars" />
@@ -21,10 +21,14 @@ export default function Scene() {
         <rect x="0" y="100" width="1280" height="60" fill="url(#pineB)" />
       </svg>
       <div className="snowfield" />
-      <div className="post" />
-      <div className="finish-sign">FINISH</div>
-      <div className="lantern" />
-      <div className="checker" />
+      {finish && (
+        <>
+          <div className="post" />
+          <div className="finish-sign">FINISH</div>
+          <div className="lantern" />
+          <div className="checker" />
+        </>
+      )}
     </>
   );
 }
