@@ -5,6 +5,8 @@
 // Add your own lines here, for example a family name: [/\bSiobhan\b/gi, 'Shivawn'],
 export const PRONOUNCE: [RegExp, string][] = [
   [/\bdmg\b/gi, 'damage'],
+  // "Present Catch" was being read as the verb (pre-ZENT). This spelling forces PREZ-ent.
+  [/\bPresent Catch\b/g, 'Prezzent Catch'],
   [/\bTV\b/g, 'T V'],
 ];
 
