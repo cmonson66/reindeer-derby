@@ -8,6 +8,7 @@ import { admit, advance, backToLobby, currentGame, newSim, onInput, Sim, snapsho
 import Scene from '@/components/Scene';
 import TvGame from '@/components/TvGames';
 import TutorialPanel from '@/components/TutorialPanel';
+import { Announcer, englishVoices, isNatural, voiceLabel } from '@/lib/voice';
 import { Sleigh } from '@/components/Sprites';
 
 // Where each stop sits on the map, left to right across the snow.
@@ -21,6 +22,9 @@ export default function TV() {
   const [, setTick] = useState(0);
   const g = useRef<Sim>(newSim());
   const voiceRef = useRef(false);
+  const announcer = useRef(new Announcer());
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceName, setVoiceName] = useState('');
   const toggleRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -41,6 +45,33 @@ export default function TV() {
     else if (s.phase === 'tutorial') startCountdown(s, now);
     else if (s.phase === 'results') advance(s, now);
     else if (s.phase === 'finale') backToLobby(s);
+  };
+
+  // Browsers load their voice list late, so keep listening for it. The best voice is picked
+  // automatically, and a voice chosen from the menu is remembered on this computer.
+  useEffect(() => {
+    const load = () => {
+      const list = englishVoices();
+      setVoices(list);
+      let saved = '';
+      try { saved = localStorage.getItem('derby-voice') || ''; } catch {}
+      const pick = list.find((v) => v.name === saved) || list[0];
+      if (pick) {
+        announcer.current.voiceName = pick.name;
+        setVoiceName(pick.name);
+      }
+    };
+    load();
+    try { window.speechSynthesis.addEventListener('voiceschanged', load); } catch {}
+    return () => { try { window.speechSynthesis.removeEventListener('voiceschanged', load); } catch {} };
+  }, []);
+
+  const chooseVoice = (name: string) => {
+    announcer.current.voiceName = name;
+    setVoiceName(name);
+    try { localStorage.setItem('derby-voice', name); } catch {}
+    announcer.current.stop();
+    announcer.current.say('This is your announcer. Grandma takes the lead!');
   };
 
   useEffect(() => {
@@ -89,10 +120,7 @@ export default function TV() {
       }
       if (voiceRef.current && s.feed !== spoken) {
         spoken = s.feed;
-        try {
-          window.speechSynthesis.cancel();
-          window.speechSynthesis.speak(new SpeechSynthesisUtterance(s.feed));
-        } catch {}
+        announcer.current.say(s.feed);
       }
       setTick((t) => (t + 1) % 1000000);
       raf = requestAnimationFrame(loop);
@@ -132,10 +160,8 @@ export default function TV() {
     voiceRef.current = !voiceRef.current;
     setVoice(voiceRef.current);
     // Speaking inside the click is what lets the browser allow speech later.
-    try {
-      window.speechSynthesis.cancel();
-      if (voiceRef.current) window.speechSynthesis.speak(new SpeechSynthesisUtterance('Announcer on.'));
-    } catch {}
+    announcer.current.stop();
+    if (voiceRef.current) announcer.current.say("Announcer on. Let's save Christmas!");
   };
 
   toggleRef.current = toggleVoice;
@@ -188,7 +214,20 @@ export default function TV() {
             </div>
           </div>
           <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-            <button className="iconbtn" onClick={toggleVoice} aria-pressed={voice}>Announcer: {voice ? 'On' : 'Off'}</button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
+              <button className="iconbtn" onClick={toggleVoice} aria-pressed={voice}>Announcer: {voice ? 'On' : 'Off'}</button>
+              {voice && voices.length > 0 && (
+                <select className="iconbtn" aria-label="Announcer voice" value={voiceName} style={{ maxWidth: 230 }}
+                  onChange={(e) => chooseVoice(e.target.value)} onKeyDown={(e) => e.stopPropagation()}>
+                  {voices.map((v) => <option key={v.name} value={v.name} style={{ color: '#000' }}>{voiceLabel(v)}</option>)}
+                </select>
+              )}
+              {voice && !voices.some(isNatural) && (
+                <div className="glass" style={{ padding: '6px 10px', fontSize: 12, maxWidth: 230, borderRadius: 10 }}>
+                  For a human-sounding voice, open this page in Microsoft Edge.
+                </div>
+              )}
+            </div>
             {s.phase === 'play' && timeLeft > 0 && (
               <div className="glass" style={{ padding: '8px 18px', textAlign: 'center' }}>
                 <div className="muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5 }}>TIME LEFT</div>
