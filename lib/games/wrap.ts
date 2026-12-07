@@ -23,6 +23,11 @@ export const wrap: GameDef = {
   title: 'Wrap Race',
   place: 'The Wrapping Room',
   how: 'Watch the TV and memorize the wrapping order. When it hides, tap the same order on your phone. It gets longer every round.',
+  steps: [
+    ['Watch the TV', 'A row of wrapping steps appears: Paper, Ribbon, Bow, Tag. Memorize the order.'],
+    ['Tap it back', 'When the row hides, tap the same order on your phone. One wrong tap and you sit out that round.'],
+    ['Five rounds', 'Each round adds one more step. Finishing first earns a bonus.'],
+  ],
 
   init(ids, ctx) {
     const p: Record<string, any> = {};

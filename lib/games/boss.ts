@@ -9,6 +9,11 @@ export const boss: GameDef = {
   title: 'Coal King Showdown',
   place: 'Home',
   how: 'Work together! Tap THROW when the meter is in the green to hit the Coal King before he reaches the tree. Hold your fire when his shield is up.',
+  steps: [
+    ['One team', "Everyone is on the same side. Empty the Coal King's health bar before he walks to the tree."],
+    ['Hit the green', 'A marker slides across your meter. Tap THROW when it is in the green. The bright center does double damage.'],
+    ['Watch his shield', 'When the TV says SHIELD UP, stop throwing. Hitting the shield makes him lunge forward.'],
+  ],
 
   init(ids, ctx) {
     const dmg: Record<string, number> = {};

@@ -21,6 +21,12 @@ export const derby: GameDef = {
   title: 'Reindeer Derby',
   place: 'North Pole Stables',
   how: 'Alternate the LEFT and RIGHT hoof to run. Swipe up to dig out of snowdrifts. Hands off on the ice.',
+  steps: [
+    ['Run', 'Tap the LEFT and RIGHT hoof, one after the other. The glowing hoof is next. The wrong hoof makes you stumble.'],
+    ['Snowdrift', 'When you hit a snowdrift, swipe UP on your phone four times to dig out.'],
+    ['Ice patch', 'On ice, take your hands off for two seconds. Tapping makes you spin out.'],
+    ['Power-ups', 'If a carrot or a lump of coal shows up on your phone, tap it. A carrot jumps you ahead. Coal freezes the leader.'],
+  ],
 
   init(ids, ctx) {
     return {

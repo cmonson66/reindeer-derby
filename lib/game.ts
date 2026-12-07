@@ -1,10 +1,11 @@
-export const COLORS = ['#C8323A', '#2F6FE0', '#2F8F5B', '#8250DF', '#B7791F', '#D6409F', '#0E9AA7', '#E8590C'];
+// One color per player, so there are enough for a big family.
+export const COLORS = ['#C8323A', '#2F6FE0', '#2F8F5B', '#8250DF', '#B7791F', '#D6409F', '#0E9AA7', '#E8590C', '#6BA81E', '#5BB8F5', '#8B5A2B', '#6B7280'];
 export const DEER = ['Dasher', 'Dancer', 'Prancer', 'Vixen', 'Comet', 'Cupid', 'Donner', 'Blitzen'];
 
-export const INTRO_MS = 9000;
+export const INTRO_MS = 5000;
 
 export type Player = { id: string; name: string; color: string; deer: string; kid: boolean; online: boolean };
-export type Phase = 'lobby' | 'map' | 'intro' | 'play' | 'results' | 'finale';
+export type Phase = 'lobby' | 'map' | 'tutorial' | 'intro' | 'play' | 'results' | 'finale';
 
 // Every phone message has a type "t" and optional value "v" and count "n".
 export type Input = { id: string; t: string; v?: any; n?: number };
@@ -17,6 +18,8 @@ export type Snapshot = {
   title: string;
   place: string;
   how: string;
+  steps: [string, string][];
+  ready: string[];
   timeLeft: number;
   players: Player[];
   totals: Record<string, number>;

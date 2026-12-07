@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { clamp, ordinal, Snapshot } from '@/lib/game';
 import { DIGS_NEEDED, FINISH } from '@/lib/games/derby';
+import { CATCH_GAIN } from '@/lib/games/catch';
 import { TEAM_COLORS, TEAM_NAMES } from '@/lib/games/snowball';
 import { WRAP_ITEMS } from '@/lib/games/wrap';
 import { CAROL_LEAD_MS, CAROL_NOTES } from '@/lib/games/carol';
@@ -148,12 +149,19 @@ function DerbyPad({ me, snap, send }: Props) {
 /* ---------- Present Catch ---------- */
 function CatchPad({ me, snap, send }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const [x, setX] = useState(0.5);
+  const [x, setX] = useState<number | null>(null);
+  const drag = useRef<{ startX: number; startAt: number } | null>(null);
   const last = useRef(0);
+  const hostX = snap.view?.xs?.[me.id];
+  // Until the first slide, the knob sits where the TV has the sack.
+  const cur = x ?? (typeof hostX === 'number' ? hostX / 100 : 0.5);
+
+  // The pad works like a trackpad: the sack moves by how far the finger slides, not to where it lands.
+  const down = (e: React.PointerEvent) => { drag.current = { startX: e.clientX, startAt: cur }; };
   const move = (e: React.PointerEvent, force = false) => {
     const r = ref.current?.getBoundingClientRect();
-    if (!r) return;
-    const v = clamp((e.clientX - r.left) / r.width, 0, 1);
+    if (!r || !drag.current) return;
+    const v = clamp(drag.current.startAt + ((e.clientX - drag.current.startX) / r.width) * CATCH_GAIN, 0.03, 0.97);
     setX(v);
     const now = Date.now();
     if (force || now - last.current > 90) {
@@ -161,13 +169,16 @@ function CatchPad({ me, snap, send }: Props) {
       send('x', { v: Math.round(v * 1000) / 1000 });
     }
   };
+  const up = (e: React.PointerEvent) => { move(e, true); drag.current = null; };
+
   return (
     <>
       <Score label={`PRESENTS · ${snap.timeLeft}s LEFT`} value={snap.view?.scores?.[me.id] ?? 0} />
-      <div ref={ref} className="hazard dig slide" onPointerDown={(e) => move(e, true)} onPointerMove={(e) => move(e)} onPointerUp={(e) => move(e, true)}>
-        <div className="cond" style={{ fontSize: 30, lineHeight: 1 }}>DRAG LEFT AND RIGHT</div>
-        <div style={{ fontSize: 15 }}>Watch the TV. Gold is worth 3, coal costs 2.</div>
-        <div className="rail"><div className="knob" style={{ left: `${x * 100}%`, background: me.color }} /></div>
+      <div ref={ref} className="hazard dig slide" onPointerDown={down} onPointerMove={(e) => move(e)} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}>
+        <div className="cond" style={{ fontSize: 30, lineHeight: 1 }}>SLIDE LEFT AND RIGHT</div>
+        <div style={{ fontSize: 15 }}>Slide anywhere, like a trackpad. Lift and slide again to go farther.</div>
+        <div className="rail"><div className="knob" style={{ left: `${cur * 100}%`, background: me.color }} /></div>
+        <div style={{ fontSize: 13 }}>The dot shows where your sack is across the TV.</div>
       </div>
     </>
   );

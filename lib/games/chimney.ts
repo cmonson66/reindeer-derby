@@ -13,6 +13,11 @@ export const chimney: GameDef = {
   title: 'Chimney Drop',
   place: 'Rooftop Run',
   how: 'Tap DROP as the sleigh flies over. Presents keep moving as they fall. Narrow chimneys score 3.',
+  steps: [
+    ['Watch the sleigh', 'The sleigh flies back and forth over five houses.'],
+    ['Tap DROP', 'Your present falls and keeps drifting the way the sleigh was moving, so drop a little early.'],
+    ['Aim small', 'Each house shows its score. Wide chimneys are 1, medium 2, narrow 3. You reload after one second.'],
+  ],
 
   init(ids, ctx) {
     const widths = shuffle(WIDTHS);

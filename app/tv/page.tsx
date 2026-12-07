@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '@/lib/supabase';
-import { Input, ordinal, roomCode } from '@/lib/game';
+import { INTRO_MS, Input, ordinal, roomCode } from '@/lib/game';
 import { GAMES } from '@/lib/games';
-import { advance, backToLobby, currentGame, newSim, onInput, Sim, snapshot, startAdventure, startIntro, step } from '@/lib/host';
+import { admit, advance, backToLobby, currentGame, newSim, onInput, Sim, snapshot, startAdventure, startCountdown, startTutorial, step } from '@/lib/host';
 import Scene from '@/components/Scene';
 import TvGame from '@/components/TvGames';
+import TutorialPanel from '@/components/TutorialPanel';
 import { Sleigh } from '@/components/Sprites';
 
 // Where each stop sits on the map, left to right across the snow.
@@ -36,7 +37,8 @@ export default function TV() {
     const s = g.current;
     const now = Date.now();
     if (s.phase === 'lobby') startAdventure(s, now);
-    else if (s.phase === 'map') startIntro(s, now);
+    else if (s.phase === 'map') startTutorial(s, now);
+    else if (s.phase === 'tutorial') startCountdown(s, now);
     else if (s.phase === 'results') advance(s, now);
     else if (s.phase === 'finale') backToLobby(s);
   };
@@ -63,7 +65,7 @@ export default function TV() {
         list.forEach((p) => {
           if (!p.id || !p.name) return;
           seen.add(p.id);
-          s.players.set(p.id, { id: p.id, name: String(p.name).slice(0, 14), color: p.color, deer: p.deer, kid: !!p.kid, online: true });
+          admit(s, p);
         })
       );
       s.players.forEach((p) => { if (!seen.has(p.id)) p.online = false; });
@@ -80,7 +82,7 @@ export default function TV() {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       step(s, now, dt);
-      const every = s.phase === 'play' ? 200 : s.phase === 'intro' ? 500 : 1000;
+      const every = s.phase === 'play' ? 200 : s.phase === 'intro' || s.phase === 'tutorial' || s.phase === 'lobby' ? 500 : 1000;
       if (ready && now - lastSend >= every) {
         lastSend = now;
         ch.send({ type: 'broadcast', event: 'state', payload: snapshot(s, now) });
@@ -123,7 +125,7 @@ export default function TV() {
   const online = players.filter((p) => p.online);
   const player = (id: string) => s.players.get(id);
   const totals = Object.entries(s.totals).sort((a, b) => b[1] - a[1]);
-  const introLeft = Math.max(0, Math.ceil((9000 - (now - s.phaseAt)) / 1000));
+  const introLeft = Math.max(0, Math.ceil((INTRO_MS - (now - s.phaseAt)) / 1000));
   const timeLeft = s.phase === 'play' && s.state?.endAt ? Math.max(0, Math.ceil((s.state.endAt - now) / 1000)) : 0;
   const isLast = s.stop === GAMES.length - 1;
   const toggleVoice = () => {
@@ -145,7 +147,7 @@ export default function TV() {
 
         {s.phase === 'play' && <TvGame id={def.id} s={s.state} players={s.players} now={now} />}
 
-        {(s.phase === 'map' || s.phase === 'intro') && (
+        {s.phase === 'map' && (
           <>
             <svg width="1280" height="720" style={{ position: 'absolute', left: 0, top: 0 }} aria-hidden="true">
               <polyline
@@ -237,17 +239,21 @@ export default function TV() {
                 <div className="muted" style={{ fontWeight: 700, letterSpacing: 2, fontSize: 13 }}>NEXT STOP · {def.place.toUpperCase()}</div>
                 <div className="cond gold" style={{ fontSize: 40, lineHeight: 1 }}>{def.title.toUpperCase()}</div>
               </div>
-              <button className="btn" onClick={primary}>Start challenge</button>
+              <button className="btn" onClick={primary}>Show how to play</button>
             </div>
           </div>
         )}
 
+        {s.phase === 'tutorial' && (
+          <TutorialPanel title={def.title} place={def.place} steps={def.steps} players={online} ready={[...s.ready]} onStart={primary} />
+        )}
+
         {s.phase === 'intro' && (
-          <div className="overlay" style={{ alignItems: 'flex-start', paddingTop: 108 }}>
-            <div className="glass panel" style={{ maxWidth: 820, padding: '16px 32px', gap: 8 }}>
+          <div className="overlay">
+            <div className="glass panel" style={{ padding: '20px 56px', gap: 4 }}>
               <div className="cond gold" style={{ fontSize: 44, lineHeight: 1 }}>{def.title.toUpperCase()}</div>
-              <div style={{ fontSize: 20, textAlign: 'center', fontWeight: 500 }}>{def.how}</div>
-              <div className="cond" style={{ fontSize: 60, lineHeight: 1 }}>{introLeft}</div>
+              <div className="muted" style={{ fontWeight: 700, letterSpacing: 2 }}>PHONES UP · STARTING IN</div>
+              <div className="cond" style={{ fontSize: 130, lineHeight: 1 }}>{introLeft}</div>
             </div>
           </div>
         )}

@@ -20,7 +20,9 @@ Each challenge pays candy canes: 10, 7, 5, 4, then 3 for everyone else. The most
 
 ## Hosting
 
-The host clicks the button on the TV page (or presses Enter or Space) to start each challenge and to move on after results. The Announcer button reads the ticker out loud.
+Before each challenge the TV shows a how-to-play screen and every phone shows the same steps with an "I'm ready" button. The challenge starts when everyone is ready, or when the host starts it. The host clicks the button on the TV page (or presses Enter or Space) to move through the screens. The Announcer button (or the A key) reads the ticker out loud.
+
+Each player gets their own color. Colors another player has taken are crossed out on the join screen.
 
 ## How it works
 

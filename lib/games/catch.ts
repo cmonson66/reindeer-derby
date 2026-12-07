@@ -3,12 +3,19 @@ import { GameDef, nameOf } from './types';
 
 const GAME_MS = 40000;
 export const CATCH_Y = 82;
+// How far the sack travels when a finger slides the full width of the phone pad (1 = the whole TV).
+export const CATCH_GAIN = 0.55;
 
 export const catchGame: GameDef = {
   id: 'catch',
   title: 'Present Catch',
   place: 'Workshop Chute',
   how: 'Drag your sack left and right. Catch presents, grab gold ones for 3, and dodge the coal.',
+  steps: [
+    ['Find your sack', 'Your sack sits at the bottom of the TV with your name and color on it.'],
+    ['Slide to move', 'Slide your finger left or right anywhere on the pad, like a trackpad. Lift and slide again to go farther.'],
+    ['Catch and dodge', 'A present is 1 point and a gold present is 3. Coal costs you 2, so slide away from it.'],
+  ],
 
   init(ids, ctx) {
     const c: Record<string, any> = {};
@@ -24,9 +31,10 @@ export const catchGame: GameDef = {
     const ids = Object.keys(s.c);
     for (const id of ids) {
       const c = s.c[id];
+      // Glide toward the target: quick when far, gentle when close, never jumpy.
       const d = c.tx - c.x;
-      const move = 150 * dt;
-      c.x = Math.abs(d) <= move ? c.tx : c.x + Math.sign(d) * move;
+      const move = Math.min(Math.abs(d), Math.max(Math.abs(d) * 7, 12) * dt, 110 * dt);
+      c.x += Math.sign(d) * move;
     }
     if (now >= s.nextSpawn && now < s.endAt - 1800) {
       const roll = Math.random();
@@ -44,7 +52,7 @@ export const catchGame: GameDef = {
       if (!it.checked && it.y >= CATCH_Y) {
         it.checked = true;
         let best = '';
-        let bestD = 6.5;
+        let bestD = 7.5;
         for (const id of ids) {
           const d = Math.abs(s.c[id].x - it.x);
           if (d < bestD) { bestD = d; best = id; }
@@ -74,8 +82,12 @@ export const catchGame: GameDef = {
 
   view(s) {
     const scores: Record<string, number> = {};
-    Object.keys(s.c).forEach((id) => (scores[id] = s.c[id].score));
-    return { scores };
+    const xs: Record<string, number> = {};
+    Object.keys(s.c).forEach((id) => {
+      scores[id] = s.c[id].score;
+      xs[id] = Math.round(s.c[id].tx * 10) / 10;
+    });
+    return { scores, xs };
   },
 
   result(s, ctx) {

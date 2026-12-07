@@ -9,6 +9,8 @@ export interface GameDef {
   title: string;
   place: string;
   how: string;
+  // Tutorial cards shown before the game: [heading, explanation].
+  steps: [string, string][];
   init(ids: string[], ctx: Ctx): any;
   step(s: any, dt: number, ctx: Ctx): void;
   input(s: any, inp: Input, ctx: Ctx): void;

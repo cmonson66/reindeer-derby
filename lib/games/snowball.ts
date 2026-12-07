@@ -14,6 +14,11 @@ export const snowball: GameDef = {
   title: 'Snowball Fight',
   place: 'Frostbite Ridge',
   how: 'Two teams. Drag up and down to dodge and aim, tap THROW to fire straight across. Three hits and you are a snowman.',
+  steps: [
+    ['Find your team', 'Your phone says RED or GREEN. Red stands on the left of the TV and green on the right.'],
+    ['Dodge and aim', 'Drag up and down to move. Your snowball flies straight across, so line up with a rival.'],
+    ['Three lives', 'Tap THROW to fire. Three hits turn you into a snowman. The team with lives left wins.'],
+  ],
 
   init(ids, ctx) {
     const f: Record<string, any> = {};

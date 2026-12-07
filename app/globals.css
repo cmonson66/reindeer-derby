@@ -106,3 +106,7 @@ button { font-family: inherit; cursor: pointer; }
 .overlay { pointer-events: none; }
 .overlay > * { pointer-events: auto; }
 .hud { z-index: 5; }
+
+/* Colors that another player already has */
+.swatch { color: #fff; font-weight: 700; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
+.swatch.gone { opacity: 0.3; cursor: not-allowed; }

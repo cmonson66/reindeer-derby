@@ -33,6 +33,11 @@ export const carol: GameDef = {
   title: 'Carol Clash',
   place: 'Carol Square',
   how: 'Your phone becomes sleigh bells. Tap the LEFT or RIGHT bell as each note reaches the line to play Jingle Bells.',
+  steps: [
+    ['Eyes on your phone', "Gold notes fall down two lanes toward a gold line. Turn your phone's sound on."],
+    ['Ring the bell', 'Tap LEFT or RIGHT as each note touches the line. Your phone plays the tune.'],
+    ['Keep the streak', 'Perfect timing scores 3 and close scores 1. Tapping with no note breaks your streak.'],
+  ],
 
   init(ids, ctx) {
     const p: Record<string, any> = {};
